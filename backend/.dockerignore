@@ -1,8 +1,8 @@
+.venv
 .env
-*.log
-coverage
-.git
-src
+__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
 tests
-tsconfig*.json
-jest.config.js
+scripts
