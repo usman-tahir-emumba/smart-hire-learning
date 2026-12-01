@@ -2,9 +2,19 @@
 .claude
 CLAUDE.md
 /docs/
+/node-backend-archive/
 
-# Node
-node_modules/
-dist/
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 *.log
 .env
+
+PRD.md
+SmartHire_Knowledge_Base.md
+TECHNICAL.md
+backend/requirements-dev.txt
+backend/requirements.txt

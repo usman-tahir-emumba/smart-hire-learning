@@ -1,0 +1,29 @@
+[project]
+name = "smarthire"
+version = "2.0.0"
+description = "SmartHire Part 1: recruiter, job and candidate management API with JWT authentication"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "N", "SIM", "ASYNC", "RUF", "ERA"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["smarthire", "tests"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+packages = ["smarthire", "tests", "scripts", "migrations"]
+explicit_package_bases = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+filterwarnings = ["error::DeprecationWarning:smarthire.*"]
