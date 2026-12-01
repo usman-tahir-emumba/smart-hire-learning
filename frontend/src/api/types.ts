@@ -41,7 +41,7 @@ export interface Candidate {
   updatedAt: string;
 }
 
-export const JOB_STATUSES = ["draft", "published", "closed"] as const;
+export const JOB_STATUSES = ["draft", "processing", "published", "failed", "closed"] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
 
 export const EMPLOYMENT_TYPES = ["full_time", "part_time", "contract", "internship"] as const;
@@ -58,6 +58,15 @@ export interface HiringStageInput {
   isInterviewStage: boolean;
 }
 
+export const DESCRIPTION_SECTION_KINDS = ["overview", "requirement", "responsibility", "benefit"] as const;
+export type DescriptionSectionKind = (typeof DESCRIPTION_SECTION_KINDS)[number];
+
+export interface DescriptionSection {
+  position: number;
+  kind: DescriptionSectionKind;
+  content: string;
+}
+
 export interface Job {
   id: string;
   recruiterId: string;
@@ -70,6 +79,10 @@ export interface Job {
   maxApplications: number | null;
   hiringStages: HiringStage[];
   publishedAt: string | null;
+  publicationError: string | null;
+  extractedSkills: string[];
+  keywords: string[];
+  descriptionSections: DescriptionSection[];
   createdAt: string;
   updatedAt: string;
 }
@@ -79,8 +92,9 @@ export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
 export interface ApplicationStageChange {
   fromStage: HiringStage | null;
-  toStage: HiringStage | null;
+  toStage: HiringStage;
   status: ApplicationStatus;
+  reason: string | null;
   changedAt: string;
 }
 
@@ -89,10 +103,11 @@ export interface Application {
   jobId: string;
   candidateId: string;
   status: ApplicationStatus;
-  currentStage: HiringStage | null;
-  coverLetter?: string | null;
-  stageHistory?: ApplicationStageChange[];
-  decidedAt?: string | null;
+  currentStage: HiringStage;
+  coverLetter: string | null;
+  rejectionReason: string | null;
+  stageHistory: ApplicationStageChange[];
+  decidedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }

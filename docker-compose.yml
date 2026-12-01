@@ -4,7 +4,12 @@ x-database-settings: &database-settings
   DB_USER: ${POSTGRES_USER:-smarthire}
   DB_PASSWORD: ${POSTGRES_PASSWORD:-smarthire}
   DB_NAME: ${POSTGRES_DB:-smarthire}
-  JWT_SECRET_KEY: ${JWT_SECRET_KEY:-smarthiring-in-development}
+  JWT_SECRET_KEY: ${JWT_SECRET_KEY:-smarthire-development-only-jwt-secret-key}
+
+x-temporal-settings: &temporal-settings
+  TEMPORAL_ADDRESS: temporal:7233
+  TEMPORAL_NAMESPACE: default
+  JOB_PUBLICATION_TASK_QUEUE: job-publication
 
 services:
   db:
@@ -23,6 +28,21 @@ services:
       timeout: 5s
       retries: 10
 
+  temporal:
+    image: temporalio/temporal:1.10.1
+    command:
+      ["server", "start-dev", "--ip", "0.0.0.0", "--db-filename", "/home/temporal/temporal.db"]
+    ports:
+      - "7233:7233"
+      - "8233:8233"
+    volumes:
+      - smarthire_temporal_data:/home/temporal
+    healthcheck:
+      test: ["CMD", "temporal", "operator", "cluster", "health", "--address", "localhost:7233"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
   migrate:
     build:
       context: ./backend
@@ -38,11 +58,12 @@ services:
     build:
       context: ./backend
     environment:
-      <<: *database-settings
+      <<: [*database-settings, *temporal-settings]
       APP_ENV: production
       LOG_LEVEL: INFO
       MAX_PAGE_SIZE: 100
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
+      MAX_ACTIVE_APPLICATIONS_PER_CANDIDATE: ${MAX_ACTIVE_APPLICATIONS_PER_CANDIDATE:-10}
     ports:
       - "8000:8000"
     depends_on:
@@ -51,5 +72,23 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  publishing-worker:
+    build:
+      context: ./backend
+    command: ["python", "-m", "smarthire.publishing.worker"]
+    environment:
+      <<: [*database-settings, *temporal-settings]
+      APP_ENV: production
+      LOG_LEVEL: INFO
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      temporal:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   smarthire_postgres_data:
+  smarthire_temporal_data:

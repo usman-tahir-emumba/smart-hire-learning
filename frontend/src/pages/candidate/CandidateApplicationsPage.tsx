@@ -119,16 +119,22 @@ export function CandidateApplicationsPage() {
                     applicationStatus={application.status}
                   />
                 ) : (
-                  <p className="muted small">Current stage: {application.currentStage?.name ?? "—"}</p>
+                  <p className="muted small">Current stage: {application.currentStage.name}</p>
                 )}
-                {application.stageHistory && application.stageHistory.length > 0 && (
+                {application.status === "rejected" && (
+                  <p className="small">
+                    <strong>Rejection reason:</strong>{" "}
+                    {application.rejectionReason ?? <span className="muted">none given</span>}
+                  </p>
+                )}
+                {application.stageHistory.length > 0 && (
                   <details>
                     <summary>Stage history</summary>
                     <ul className="small">
                       {application.stageHistory.map((change, index) => (
                         <li key={index}>
-                          {formatDateTime(change.changedAt)}: {change.fromStage?.name ?? "—"} →{" "}
-                          {change.toStage?.name ?? "—"} ({change.status})
+                          {formatDateTime(change.changedAt)}: {change.fromStage?.name ?? "—"} → {change.toStage.name} (
+                          {change.status}){change.reason && `: "${change.reason}"`}
                         </li>
                       ))}
                     </ul>

@@ -22,6 +22,13 @@ class Settings(BaseSettings):
     jwt_secret_key: str = Field(min_length=32)
     access_token_expire_minutes: int = Field(default=60, ge=1)
 
+    max_active_applications_per_candidate: int = Field(default=10, ge=1)
+
+    temporal_address: str = "localhost:7233"
+    temporal_namespace: str = "default"
+    temporal_connect_timeout_seconds: float = Field(default=5.0, gt=0)
+    job_publication_task_queue: str = "job-publication"
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -67,15 +67,28 @@ function ApplySection({ job }: { job: Job }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const existing = useLoader(() => applicationsApi.search({ jobId: job.id, limit: 1 }), [job.id]);
   const [submitted, setSubmitted] = useState<Application | null>(null);
+  const [sendsIdempotencyKey, setSendsIdempotencyKey] = useState(true);
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+  const [lastWasReplay, setLastWasReplay] = useState(false);
   const application = submitted ?? existing.data?.items[0] ?? null;
 
   async function apply() {
     setError(null);
+    setLastWasReplay(false);
     setIsSubmitting(true);
     try {
-      const created = await applicationsApi.submit(job.id, coverLetter);
+      const { application: created, replayed } = await applicationsApi.submit(
+        job.id,
+        coverLetter,
+        sendsIdempotencyKey ? idempotencyKey : undefined,
+      );
       setSubmitted(created);
-      notify("success", "Application submitted", `Stage: ${created.currentStage?.name ?? "—"}`);
+      setLastWasReplay(replayed);
+      if (replayed) {
+        notify("info", "Retry replayed", "Same Idempotency-Key: the backend returned the original application (201)");
+        return;
+      }
+      notify("success", "Application submitted", `Stage: ${created.currentStage.name}`);
       await emails.applicationSubmitted(job, created);
     } catch (failure) {
       setError(failure);
@@ -106,9 +119,38 @@ function ApplySection({ job }: { job: Job }) {
         <textarea rows={4} value={coverLetter} onChange={(event) => setCoverLetter(event.target.value)} />
         <FieldMessages error={error} field="coverLetter" />
       </label>
+      <div className="field">
+        <label className="inline">
+          <input
+            type="checkbox"
+            checked={sendsIdempotencyKey}
+            onChange={(event) => setSendsIdempotencyKey(event.target.checked)}
+          />
+          Send <code>Idempotency-Key</code>
+        </label>
+        {sendsIdempotencyKey && (
+          <span className="small">
+            {" "}
+            <code>{idempotencyKey}</code>{" "}
+            <button className="secondary" onClick={() => setIdempotencyKey(crypto.randomUUID())}>
+              New key
+            </button>
+          </span>
+        )}
+        <p className="muted small">
+          Applying again with the same key and cover letter returns the original application (201,{" "}
+          <code>Idempotent-Replayed: true</code>). A new key or no key gets <code>409 DUPLICATE_APPLICATION</code>; the
+          same key with a different cover letter gets <code>422 IDEMPOTENCY_KEY_REUSED</code>.
+        </p>
+      </div>
+      {lastWasReplay && (
+        <p className="notice small">
+          Last response was a replay: the backend recognised the key and returned the original application.
+        </p>
+      )}
       <ErrorPanel error={error} title="Application rejected by backend" />
       <button onClick={apply} disabled={isSubmitting}>
-        {isSubmitting ? "Submitting…" : application ? "Apply again (tests duplicate rule)" : "Apply"}
+        {isSubmitting ? "Submitting…" : application ? "Apply again (tests duplicate and retry rules)" : "Apply"}
       </button>
     </section>
   );

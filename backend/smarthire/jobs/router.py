@@ -97,7 +97,7 @@ async def update_job(
 
 @router.put(
     "/{job_id}/hiring-stages",
-    summary="Replace the ordered hiring stages of your own draft job",
+    summary="Replace the ordered hiring stages of your own draft or failed job",
     responses=documented_errors(400, 401, 403, 404, 409, 422),
 )
 async def replace_hiring_stages(
@@ -113,8 +113,12 @@ async def replace_hiring_stages(
 
 @router.post(
     "/{job_id}/publish",
-    summary="Publish your own draft job",
-    responses=RECRUITER_JOB_CHANGE_ERRORS,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary=(
+        "Start publishing your own draft or failed job: it moves to processing and becomes "
+        "published once skill extraction and description breakdown complete"
+    ),
+    responses=documented_errors(401, 403, 404, 409, 422, 503),
 )
 async def publish_job(
     job_id: uuid.UUID, recruiter: CurrentRecruiter, jobs: JobServiceDependency
@@ -124,7 +128,7 @@ async def publish_job(
 
 @router.post(
     "/{job_id}/close",
-    summary="Close your own draft or published job",
+    summary="Close your own job unless it is already closed",
     responses=RECRUITER_JOB_CHANGE_ERRORS,
 )
 async def close_job(
@@ -147,8 +151,8 @@ async def reopen_job(
 @router.delete(
     "/{job_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete your own job and its hiring stages",
-    responses=documented_errors(401, 403, 404, 422),
+    summary="Delete your own job and its hiring stages (refused once it has applications)",
+    responses=documented_errors(401, 403, 404, 409, 422),
 )
 async def delete_job(
     job_id: uuid.UUID, recruiter: CurrentRecruiter, jobs: JobServiceDependency

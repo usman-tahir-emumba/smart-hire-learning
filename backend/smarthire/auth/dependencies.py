@@ -24,6 +24,10 @@ class AuthenticatedAccount:
     def is_recruiter(self) -> bool:
         return self.role is UserRole.RECRUITER
 
+    @property
+    def is_candidate(self) -> bool:
+        return self.role is UserRole.CANDIDATE
+
 
 async def read_optional_account(
     access_token: Annotated[str | None, Depends(access_token_from_header)],
@@ -54,9 +58,18 @@ async def require_recruiter(
     return account
 
 
+async def require_candidate(
+    account: Annotated[AuthenticatedAccount, Depends(require_account)],
+) -> AuthenticatedAccount:
+    if not account.is_candidate:
+        raise ForbiddenError("Only candidates can perform this action")
+    return account
+
+
 OptionalAccount = Annotated[AuthenticatedAccount | None, Depends(read_optional_account)]
 CurrentAccount = Annotated[AuthenticatedAccount, Depends(require_account)]
 CurrentRecruiter = Annotated[AuthenticatedAccount, Depends(require_recruiter)]
+CurrentCandidate = Annotated[AuthenticatedAccount, Depends(require_candidate)]
 
 
 def ensure_acting_on_own_profile(account: AuthenticatedAccount, profile_id: uuid.UUID) -> None:

@@ -119,7 +119,7 @@ async def test_moves_job_through_its_lifecycle(client: AsyncClient) -> None:
     )
     reopened = await client.post(f"{job_url}/reopen", headers=rita.auth_headers)
 
-    assert published.status_code == 200
+    assert published.status_code == 202
     assert published.json()["status"] == "published"
     assert published.json()["publishedAt"] is not None
     assert published_again.status_code == 409
@@ -138,7 +138,7 @@ async def test_exactly_one_of_two_concurrent_publishes_wins(client: AsyncClient)
         client.post(f"/jobs/{job['id']}/publish", headers=rita.auth_headers),
     )
 
-    assert sorted(response.status_code for response in responses) == [200, 409]
+    assert sorted(response.status_code for response in responses) == [202, 409]
 
 
 async def test_updates_job_fields(client: AsyncClient) -> None:

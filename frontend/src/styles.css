@@ -350,8 +350,18 @@ th {
   color: #fff;
 }
 
-.badge-rejected {
+.badge-rejected,
+.badge-failed {
   background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.badge-processing {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.publication-error {
   color: var(--danger);
 }
 

@@ -75,6 +75,7 @@ export interface RawRequest {
   body?: BodyInit;
   contentType?: string;
   authenticated?: boolean;
+  headers?: Record<string, string>;
 }
 
 export interface RawResponse {
@@ -87,7 +88,7 @@ export interface RawResponse {
 }
 
 export async function sendRawRequest(request: RawRequest): Promise<RawResponse> {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...request.headers };
   if (request.contentType) headers["Content-Type"] = request.contentType;
   const token = readStoredAccessToken();
   if (token && request.authenticated !== false) headers["Authorization"] = `Bearer ${token}`;
@@ -167,10 +168,21 @@ function toApiError(request: RawRequest, response: RawResponse): ApiError {
   });
 }
 
+export interface JsonResponse<ResponseBody> {
+  body: ResponseBody;
+  headers: Record<string, string>;
+}
+
 export async function requestJson<ResponseBody>(request: RawRequest): Promise<ResponseBody> {
+  return (await requestJsonWithHeaders<ResponseBody>(request)).body;
+}
+
+export async function requestJsonWithHeaders<ResponseBody>(
+  request: RawRequest,
+): Promise<JsonResponse<ResponseBody>> {
   const response = await sendRawRequest(request);
   if (response.status >= 200 && response.status < 300) {
-    return response.parsedBody as ResponseBody;
+    return { body: response.parsedBody as ResponseBody, headers: response.headers };
   }
   const error = toApiError(request, response);
   const tokenWasSent = request.authenticated !== false && readStoredAccessToken() !== null;
