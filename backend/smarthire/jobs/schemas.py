@@ -8,7 +8,7 @@ from pydantic_core import PydanticCustomError
 
 from smarthire.common.api_model import ApiModel, optional_but_not_nullable
 from smarthire.common.value_types import LongText, ShortText, SkillList, StageName
-from smarthire.jobs.models import EmploymentType, JobStatus
+from smarthire.jobs.models import DescriptionSectionKind, EmploymentType, JobStatus
 
 MAX_HIRING_STAGES_PER_JOB = 20
 
@@ -68,6 +68,12 @@ class HiringStageRead(ApiModel):
     is_interview_stage: bool
 
 
+class DescriptionSectionRead(ApiModel):
+    position: int
+    kind: DescriptionSectionKind
+    content: str
+
+
 class JobRead(ApiModel):
     id: uuid.UUID
     recruiter_id: uuid.UUID
@@ -80,6 +86,10 @@ class JobRead(ApiModel):
     max_applications: int | None
     hiring_stages: list[HiringStageRead]
     published_at: datetime | None
+    publication_error: str | None
+    extracted_skills: list[str]
+    keywords: list[str]
+    description_sections: list[DescriptionSectionRead]
     created_at: datetime
     updated_at: datetime
 

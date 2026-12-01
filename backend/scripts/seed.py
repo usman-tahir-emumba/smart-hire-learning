@@ -213,7 +213,6 @@ async def seed_candidates(client: httpx.AsyncClient) -> None:
 
 
 async def read_own_job_titles(client: httpx.AsyncClient, headers: dict[str, str]) -> set[str]:
-    """Titles of every job the signed-in recruiter owns, in any status."""
     me = await client.get("/auth/me", headers=headers)
     me.raise_for_status()
     titles: set[str] = set()

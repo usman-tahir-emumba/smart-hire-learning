@@ -76,3 +76,32 @@ async def create_job(
     assert response.status_code == 201, response.text
     created: dict[str, Any] = response.json()
     return created
+
+
+async def publish_job(client: AsyncClient, owner: RegisteredUser, job_id: str) -> dict[str, Any]:
+    response = await client.post(f"/jobs/{job_id}/publish", headers=owner.auth_headers)
+    assert response.status_code == 202, response.text
+    published: dict[str, Any] = response.json()
+    return published
+
+
+async def create_published_job(
+    client: AsyncClient, owner: RegisteredUser, **overrides: Any
+) -> dict[str, Any]:
+    job = await create_job(client, owner, **overrides)
+    published = await publish_job(client, owner, job["id"])
+    assert published["status"] == "published", published
+    return published
+
+
+async def apply_to_job(
+    client: AsyncClient,
+    candidate: RegisteredUser,
+    job_id: str,
+    idempotency_key: str | None = None,
+    **body: Any,
+) -> Any:
+    headers = dict(candidate.auth_headers)
+    if idempotency_key is not None:
+        headers["Idempotency-Key"] = idempotency_key
+    return await client.post("/applications", json={"jobId": job_id, **body}, headers=headers)

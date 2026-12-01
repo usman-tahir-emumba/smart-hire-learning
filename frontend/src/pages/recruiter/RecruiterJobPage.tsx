@@ -12,9 +12,11 @@ import { useEmailEvents } from "../../notifications/useEmailEvents";
 import { useLoader } from "../../useLoader";
 import { JobApplicantsPanel } from "./JobApplicantsPanel";
 
-const STATUS_ACTIONS: { action: JobStatusAction; label: string; allowedFrom: JobStatus[] }[] = [
-  { action: "publish", label: "Publish", allowedFrom: ["draft"] },
-  { action: "close", label: "Close", allowedFrom: ["draft", "published"] },
+const PUBLICATION_POLL_INTERVAL_MS = 1000;
+
+const STATUS_ACTIONS:{ action: JobStatusAction; label: string; allowedFrom: JobStatus[] }[] = [
+  { action: "publish", label: "Publish", allowedFrom: ["draft", "failed"] },
+  { action: "close", label: "Close", allowedFrom: ["draft", "processing", "published", "failed"] },
   { action: "reopen", label: "Reopen (back to draft)", allowedFrom: ["closed"] },
 ];
 
@@ -35,6 +37,41 @@ export function RecruiterJobPage() {
     }
   }, [job.data]);
 
+  const isProcessing = job.data?.status === "processing";
+  const { setData: setJobData } = job;
+
+  useEffect(() => {
+    if (!isProcessing) return;
+    let stopped = false;
+    let timer: number | undefined;
+
+    async function checkPublication() {
+      try {
+        const latest = await jobsApi.get(jobId);
+        if (stopped) return;
+        if (latest.status === "processing") {
+          timer = window.setTimeout(checkPublication, PUBLICATION_POLL_INTERVAL_MS);
+          return;
+        }
+        setJobData(latest);
+        if (latest.status === "published") {
+          notify("success", "Publishing finished", `${latest.title} is now published`);
+          emails.jobStatusChanged(latest);
+        } else if (latest.status === "failed") {
+          notify("error", "Publishing failed", latest.publicationError ?? undefined);
+        }
+      } catch {
+        if (!stopped) timer = window.setTimeout(checkPublication, PUBLICATION_POLL_INTERVAL_MS);
+      }
+    }
+
+    timer = window.setTimeout(checkPublication, PUBLICATION_POLL_INTERVAL_MS);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [isProcessing, jobId, setJobData, notify, emails]);
+
   function applyUpdatedJob(updated: Job, message: string) {
     job.setData(updated);
     notify("success", message, `${updated.title} is now ${updated.status}`);
@@ -49,6 +86,7 @@ export function RecruiterJobPage() {
     } catch (failure) {
       setStatusError(failure);
       notifyError(failure, `Could not ${action} job`);
+      if (action === "publish") job.reload();
     }
   }
 
@@ -121,8 +159,34 @@ export function RecruiterJobPage() {
           All actions stay clickable so you can check that the backend rejects illegal transitions (409
           CONFLICT_STATE). Highlighted buttons are the ones expected to succeed.
         </p>
+        {current.status === "processing" && (
+          <p className="muted small">
+            The publishing pipeline is extracting skills and breaking down the description. Checking every{" "}
+            {PUBLICATION_POLL_INTERVAL_MS / 1000}s until it finishes.
+          </p>
+        )}
+        {current.publicationError && <p className="publication-error small">Publishing failed: {current.publicationError}</p>}
         <ErrorPanel error={statusError} />
       </section>
+
+      {(current.extractedSkills.length > 0 || current.descriptionSections.length > 0) && (
+        <section className="card">
+          <h2>Publishing analysis</h2>
+          <p className="small">
+            <strong>Extracted skills:</strong> {current.extractedSkills.join(", ") || "none"}
+          </p>
+          <p className="small">
+            <strong>Keywords:</strong> {current.keywords.join(", ") || "none"}
+          </p>
+          <ul className="small">
+            {current.descriptionSections.map((section) => (
+              <li key={section.position}>
+                <span className="muted">{section.kind}</span> · {section.content}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <JobApplicantsPanel job={current} />
 

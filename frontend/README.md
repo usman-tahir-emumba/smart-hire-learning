@@ -24,10 +24,10 @@ To point it at a backend on another port, set `BACKEND_URL`: `BACKEND_URL=http:/
 |---|---|---|
 | Sign in / Register | anyone | `POST /auth/token` (form-encoded), `GET /auth/me`, `POST /recruiters`, `POST /candidates` |
 | My jobs, Post a job, job page | recruiter | `GET/POST/PATCH/DELETE /jobs`, `PUT /jobs/{id}/hiring-stages`, `POST /jobs/{id}/publish\|close\|reopen` |
-| Applicants (on the job page) | recruiter | `GET /applications?jobId=`, `POST /applications/{id}/advance\|hire\|reject` (assumed, see below) |
+| Applicants (on the job page) | recruiter | `GET /applications?jobId=`, `POST /applications/{id}/advance\|hire\|reject` |
 | Find candidates | recruiter | `GET /candidates?name=&skill=&minExperience=` |
-| Job board, job page + Apply | anyone / candidate | `GET /jobs`, `GET /jobs/{id}`, `POST /applications` (assumed) |
-| My applications | candidate | `GET /applications`, `POST /applications/{id}/withdraw` (assumed) |
+| Job board, job page + Apply | anyone / candidate | `GET /jobs`, `GET /jobs/{id}`, `POST /applications` |
+| My applications | candidate | `GET /applications`, `POST /applications/{id}/withdraw` |
 | Profile | signed in | `GET/PATCH/DELETE /recruiters/{id}` or `/candidates/{id}` |
 | Email outbox | anyone | none; lists the simulated emails |
 | API console | anyone | raw requests with presets (malformed JSON, non-UUID id, unknown filter, duplicate stages, …) |
@@ -52,23 +52,36 @@ There is no email service. When an action that would send an email succeeds, the
 | Application advanced, hired or rejected | the candidate |
 | Application withdrawn | the job's recruiter |
 
-## Assumed applications contract
+## Applications contract
 
-The backend does not have applications yet. `src/api/applications.ts` and the `Application` type in
-`src/api/types.ts` assume the following. Until it exists those screens show `404 NOT_FOUND "Route not found"`.
-When the real endpoints land, change those two files and set `APPLICATIONS_CONTRACT_IS_ASSUMED` to `false`
-to hide the notice.
+The backend implements the applications endpoints (`APPLICATIONS_CONTRACT_IS_ASSUMED` is `false`, so the notice is
+hidden).
 
 | Method | Path | Body | Who |
 |---|---|---|---|
-| POST | `/applications` | `{ jobId, coverLetter? }` | candidate |
+| POST | `/applications` | `{ jobId, coverLetter? }`, optional `Idempotency-Key` header | candidate |
 | GET | `/applications?jobId=&status=&limit=&offset=` | | candidate: own; recruiter: applications to their jobs |
-| GET | `/applications/{id}` | | |
+| GET | `/applications/{id}` | | the candidate or the job's recruiter |
 | POST | `/applications/{id}/advance` | | recruiter; moves to the next hiring stage |
 | POST | `/applications/{id}/hire` | | recruiter |
 | POST | `/applications/{id}/reject` | `{ reason? }` | recruiter |
 | POST | `/applications/{id}/withdraw` | | candidate |
 
 Response: `{ id, jobId, candidateId, status: active|hired|rejected|withdrawn, currentStage: { position, name,
-isInterviewStage } | null, coverLetter?, stageHistory?, decidedAt?, createdAt, updatedAt }`, and the usual
-`Page` wrapper (`items, total, limit, offset`) for the list.
+isInterviewStage }, coverLetter, rejectionReason, stageHistory: [{ fromStage, toStage, status, reason, changedAt }],
+decidedAt, createdAt, updatedAt }`, and the usual `Page` wrapper (`items, total, limit, offset`) for the list.
+
+The Apply form sends an `Idempotency-Key` by default (toggle it off, or click **New key** for a fresh one).
+Applying again with the same key and cover letter shows a "replayed" notice instead of a duplicate error.
+
+Rules worth checking from the UI: a second application to the same job → `409 DUPLICATE_APPLICATION`; too little
+experience → `422 NOT_ELIGIBLE`; job or candidate limit reached → `409 APPLICATION_LIMIT_REACHED`; advancing past the
+last stage or acting on a decided application → `409 CONFLICT_STATE`.
+
+## Job publishing
+
+`POST /jobs/{id}/publish` returns `202` with the job in `processing`. The backend's publishing pipeline then moves it
+to `published` (or `failed`, with `publicationError`). The job page polls every second while the job is
+`processing`, then shows the result and the extracted skills, keywords and description sections; the simulated
+"job published" email is sent when polling sees `published`. If the pipeline is unreachable the call returns
+`503 SERVICE_UNAVAILABLE` and the job is left `failed`, so it can be published again.

@@ -32,6 +32,7 @@ ERROR_DESCRIPTIONS: dict[int, str] = {
     409: "Conflicts with existing data or the current state of the resource",
     413: "Request body too large",
     422: "Validation failed for the body, a query parameter or a path parameter",
+    503: "A dependency needed to complete the request is unavailable; retry later",
 }
 
 
